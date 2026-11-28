@@ -238,13 +238,13 @@ namespace params
 
     // ---------------- Global ----------------
     inline const char* gXfade  = "g_xfade";
-    // master filter: three filters in series (HP -> BP -> LP), each switchable; HP is open at its left end (20 Hz),
-    // LP at its right end (20 kHz): turning them towards each other closes them (mirrored)
-    inline const char* gHpOn = "g_hp_on", *gHp = "g_hp";
-    inline const char* gBpOn = "g_bp_on", *gBp = "g_bp";
-    inline const char* gLpOn = "g_lp_on", *gLp = "g_lp";
-    inline const char* gRes    = "g_res";
-    inline const char* gMulti  = "g_multi";       // multi-out: Section A on the main output, Section B on output 2
+    // section filter (one per section, ex master filter): HP / BP / LP, only ONE switched on at a time, shared Resonance.
+    // HP is open at its left end (20 Hz), LP at its right end (20 kHz).  keys: hp_on, hp, bp_on, bp, lp_on, lp, res
+    inline juce::String sfId (int section, const char* key) { return juce::String (section == 0 ? "a_mf_" : "b_mf_") + key; }
+    // old master filter ids (v2.17 and earlier): only read to migrate saved sessions into both section filters
+    inline const char* legacyMasterFilterIds[7][2] { { "g_hp_on", "hp_on" }, { "g_hp", "hp" }, { "g_bp_on", "bp_on" }, { "g_bp", "bp" },
+                                                    { "g_lp_on", "lp_on" }, { "g_lp", "lp" }, { "g_res", "res" } };
+    inline const char* gMulti  = "g_multi";       // multi-out: Section A and Section B on their own outputs
     inline const char* gMaster = "g_master";
     inline const char* gTempo  = "g_tempo";
     inline const char* gRun    = "g_run";

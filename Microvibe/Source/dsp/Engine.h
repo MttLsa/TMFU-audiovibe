@@ -137,7 +137,8 @@ namespace mv
         float shSpeed = 0, shInterval = 12; int shDirSign = 1; double shPendulumBeat = 0;
 
         // output
-        float mixSm = 1, outSm = 1, widthSm = 1, normGain = 1, normRms = 0;
+        float mixSm = 1, outSm = 1;
+        Ring dryL, dryR; float dryDelSm = 0, dryDelTarget = 0; bool stopCleared = false;
         Limiter limiter;
         float inGateEnv = 0, inGateGain = 1;
         float pkL = 0, pkR = 0, pkIn = 0; bool limited = false;
