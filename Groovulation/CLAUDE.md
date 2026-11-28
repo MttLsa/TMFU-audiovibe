@@ -14,4 +14,4 @@ Regole comuni: `../CLAUDE.md`. Lavora solo dentro questa cartella.
 
 ## Stato (max 5 righe, sostituire a ogni sessione)
 - v1.1.12 unita in `main` il 2026-11-23 durante il riordino della repository.
-- DA FARE: passare a Inter — logo/nome nell'intestazione usa ancora Urbanist Light (`Source/gui/LookAndFeel.*`); poi togliere i file Urbanist da `resources/fonts/`.
+- Il nome nell'intestazione in Urbanist Light è il riferimento per il titolo di tutti i plugin (regola nel `CLAUDE.md` principale).

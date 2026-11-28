@@ -18,7 +18,7 @@ namespace ui
     // house font: Inter (SIL OFL 1.1, embedded as binary data), Regular + SemiBold
     juce::Typeface::Ptr typeface (bool bold);
     inline juce::Font font (float h, bool bold = false) { return juce::Font (juce::FontOptions (typeface (bold)).withHeight (h)); }
-    juce::Font nameFont (float h);   // "MICROVIBE" in the header: Urbanist SemiBold (unchanged)
+    juce::Font nameFont (float h);   // "MICROVIBE" in the header: Urbanist Light (title font of all plug-ins)
     juce::Colour sourceColour (int src);
 }
 
@@ -229,6 +229,7 @@ public:
     ~MicrovibeEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
     void showTab (const juce::String& spec);          // "src:N", "ctr:N", "fx:N", "mod:N" (tests / snapshots)
     static constexpr int W = 1280, H = 790;
 private:
@@ -246,6 +247,7 @@ private:
     // header
     juce::ComboBox presetBox;
     juce::TextButton prev { "<" }, next { ">" };
+    juce::TextButton undoBtn { "UNDO" }, redoBtn { "REDO" };
     std::vector<std::unique_ptr<ParamControl>> headerControls;
     std::vector<std::unique_ptr<SourceChip>> macroChips;
 

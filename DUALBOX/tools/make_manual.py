@@ -17,7 +17,7 @@ from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph,
 from reportlab.platypus.tableofcontents import TableOfContents
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = sys.argv[1] if len(sys.argv) > 1 else "2.17.0"
+VERSION = sys.argv[1] if len(sys.argv) > 1 else "2.18.0"
 OUT = os.path.join(ROOT, "docs", "DUALBOX_Manuale_v%s.pdf" % VERSION)
 DOCS = os.path.join(ROOT, "docs")
 
@@ -153,21 +153,24 @@ bullets([
     "oscillatore, generatore di rumore filtrato, miscelazione e sensibilità alla velocity. 12 pattern (A–L) fino a 64 step.",
     "<b>Sezione B – Groovebox</b> (in basso, colore lime): una groovebox a <b>campioni</b> con 5 voci (Kick, Snare, Hat, "
     "Belt, Capsule), sequencer con pattern A–D fino a 64 step, motore Remix e una catena di effetti completa.",
-    "<b>GLOBAL CONTROL</b> (a destra, colore bianco): crossfader A↔B, filtro master Cutoff con modalità HP/BP/LP e "
-    "Resonance, volume Master, Tempo e clock interno.",
+    "<b>GLOBAL CONTROL</b> (a destra, colore bianco): crossfader A↔B, volume Master, Tempo e clock interno, MULTI OUT. "
+    "Ogni sezione ha il suo pannello <b>SECTION FILTER</b> (HP / BP / LP, uno alla volta, con Resonance).",
 ])
 h2("1.1 Flusso del segnale")
-p("Le due sezioni lavorano in parallelo. Le loro uscite vengono miscelate dal crossfader <b>A/B Mix</b> e passano poi "
-  "attraverso il filtro master prima di arrivare all'uscita del plugin.")
+p("Le due sezioni lavorano in parallelo, ognuna con il suo filtro FILTER. Le loro uscite vengono miscelate dal crossfader "
+  "<b>A/B Mix</b> e passano poi dal volume Master prima di arrivare all'uscita del plugin.")
 table([["Stadio", "Descrizione"],
        ["Sezione A", "8 voci sintetiche → <b>Level A</b>"],
        ["Sezione B", "5 voci → Filter → EQ/Sat → (Delay → xFx) → FX Mix → Trash → <b>Gain (Level B)</b> → NORM"],
        ["Mix A/B", "Crossfade lineare: 0 % = solo A, 50 % = 50 % A + 50 % B, 100 % = solo B"],
-       ["Cutoff", "Filtro state-variable a 2 poli: High Pass, Band Pass o Low Pass, con Resonance"],
+       ["FILTER A / B", "Filtro state-variable a 2 poli di ogni sezione: High Pass, Band Pass o Low Pass (uno alla volta), con Resonance"],
        ["Master", "Volume finale del plugin"]], [30, 140])
 
 h2("1.2 Novità della versione %s" % VERSION)
 bullets([
+    "<b>Novità 2.18</b>: <b>UNDO / REDO</b> (pulsanti in alto a destra, Cmd+Z / Cmd+Shift+Z); il filtro master diventa un "
+    "pannello <b>SECTION FILTER</b> in ognuna delle due sezioni, con HP, BP e LP attivabili <b>uno alla volta</b>; MULTI OUT con tre "
+    "uscite (Main, Section B, Section A), così la DAW vede entrambe le sezioni (vedi 4.1).",
     "<b>Novità 2.17</b>: il filtro master diventa <b>tre filtri HP, BP e LP</b> in serie, ognuno con il suo pulsante e la sua "
     "manopola, con chiusure speculari (vedi capitolo 4); <b>MULTI OUT</b>: Sezione A e Sezione B su due uscite separate della "
     "DAW (vedi 4.1); l'importazione Legacy si apre con il pulsante <b>?</b> della Sezione B; nomi dei campioni di fabbrica "
@@ -314,16 +317,17 @@ h1("4. GLOBAL CONTROL")
 p("Il pannello a destra controlla la miscela delle due sezioni e il suono finale.")
 gc = [["Controllo", "Funzione"],
       ["A / B Mix", "Crossfader lineare 0–100 %. A sinistra solo A, al centro 50 % + 50 %, a destra solo B."],
-      ["HP · BP · LP", "Tre filtri master in serie (passa-alto → passa-banda → passa-basso), ognuno con il suo pulsante di "
-       "accensione e la sua manopola di frequenza (20 Hz – 20 kHz). Le chiusure sono speculari: l'HP (a sinistra) è aperto "
-       "con la manopola tutta a sinistra e si chiude girandola verso destra; l'LP (a destra) è aperto tutto a destra e si "
-       "chiude girandolo verso sinistra; il BP sceglie la frequenza centrale. Accesi insieme, HP e LP formano una banda."],
-      ["Resonance", "Enfasi sulle frequenze di taglio dei filtri accesi, 0–100 %."],
-      ["Curva", "Visualizza in tempo reale la risposta dei filtri accesi."],
       ["Master", "Volume d'uscita, −60 … +6 dB, con indicatore di livello."],
       ["Tempo", "Tempo del clock interno, 40–240 BPM (usato quando la DAW è ferma o in Standalone)."],
       ["RUN", "Avvia/ferma il clock interno. L'etichetta indica HOST SYNC, INTERNAL CLOCK o STOPPED."],
-      ["MULTI OUT", "Sezione A sull'uscita principale e Sezione B sulla seconda uscita stereo (vedi 4.1)."]]
+      ["MULTI OUT", "Sezione A e Sezione B su uscite stereo separate (vedi 4.1)."]]
+gc_f = [["SECTION FILTER (Sezione A e Sezione B)", ""],
+      ["HP · BP · LP", "Passa-alto, passa-banda o passa-basso della sezione, <b>uno alla volta</b> (accenderne uno spegne gli "
+       "altri), ognuno con la sua manopola di frequenza (20 Hz – 20 kHz). L'HP è aperto con la manopola tutta a sinistra e si "
+       "chiude girandola verso destra; l'LP è aperto tutto a destra e si chiude girandolo verso sinistra; il BP sceglie la "
+       "frequenza centrale."],
+      ["Resonance", "Enfasi sulla frequenza di taglio del filtro acceso, 0–100 %."],
+      ["Curva", "Visualizza in tempo reale la risposta del filtro acceso."]]
 im = PI.open(os.path.join(DOCS, "gui_main.png")).convert("RGB").crop((1794, 6, 1794 + 257, 6 + 1220))
 gt = Table([[_img(im, 38), Table([[Paragraph(v, CELLB if (r == 0 or c == 0) else CELL) for c, v in enumerate(row)]
                                   for r, row in enumerate(gc)], colWidths=[25 * mm, 100 * mm],
@@ -332,16 +336,18 @@ gt = Table([[_img(im, 38), Table([[Paragraph(v, CELLB if (r == 0 or c == 0) else
            colWidths=[44 * mm, 126 * mm])
 gt.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
 story.append(gt)
-tip("Usa i filtri master per le transizioni: con il crossfader al centro, un HP risonante che sale lentamente svuota "
-    "il mix di entrambe le sezioni contemporaneamente; HP e LP chiusi uno verso l'altro lasciano solo una banda di frequenze.")
+table(gc_f, [30, 140])
+tip("Usa i SECTION FILTER per le transizioni: un HP risonante che sale lentamente sulla Sezione B mentre la Sezione A resta piena "
+    "crea spazio per l'entrata del nuovo groove; il BP isola una banda di frequenze.")
 h2("4.1 Uscite separate (MULTI OUT)")
-p("DUALBOX ha due uscite stereo: <b>Main</b> e <b>Section B</b>. Normalmente si usa solo la principale, dove arriva il "
-  "mix delle due sezioni deciso dal crossfader A / B Mix.")
+p("DUALBOX ha tre uscite stereo: <b>Main</b>, <b>Section B</b> e <b>Section A</b>. Normalmente si usa solo la principale, "
+  "dove arriva il mix delle due sezioni deciso dal crossfader A / B Mix.")
 bullets([
-    "Accendi <b>MULTI OUT</b> nel pannello GLOBAL CONTROL e attiva nella DAW la seconda uscita del plugin: la <b>Sezione A</b> "
-    "esce dall'uscita principale e la <b>Sezione B</b> dalla seconda, così puoi trattarle su due canali separati del mixer.",
-    "In MULTI OUT il crossfader non viene usato: ogni sezione esce al suo livello (Level A / Level B). I filtri master e il "
-    "volume Master agiscono su entrambe le uscite, ognuna con il proprio limitatore di sicurezza.",
+    "Accendi <b>MULTI OUT</b> nel pannello GLOBAL CONTROL e scegli nella DAW, come ingresso di due tracce audio, le uscite "
+    "<b>Section A</b> e <b>Section B</b> del plugin: ogni sezione arriva sul suo canale del mixer (l'uscita principale resta "
+    "muta). Se l'uscita Section A non è attiva, la Sezione A esce dall'uscita principale.",
+    "In MULTI OUT il crossfader non viene usato: ogni sezione esce al suo livello (Level A / Level B), con il suo FILTER. Il "
+    "volume Master agisce su tutte le uscite, ognuna con il proprio limitatore di sicurezza.",
     "Se la DAW non ha attivato la seconda uscita, DUALBOX continua a mandare il mix sull'uscita principale.",
     "Come attivarla: in Logic Pro scegli lo strumento nella versione <b>Multi-Output</b> e aggiungi le uscite con il "
     "pulsante + del mixer; in Ableton Live usa un secondo canale MIDI/audio con Audio From → DUALBOX → Section B; in "
@@ -852,8 +858,8 @@ table([["Problema", "Soluzione"],
        ["I moduli B mostrano '(empty folder)'", "La cartella attiva è vuota: premi DBX, oppure importa una libreria "
         "Legacy prima di premere LEG, oppure scegli una cartella con campioni."],
        ["L'importazione Legacy (pulsante ?) dà errore", "Il file scelto non contiene mappe di campioni leggibili da DUALBOX."],
-       ["MULTI OUT acceso ma la Sezione B non arriva sul secondo canale", "Attiva nella DAW la seconda uscita stereo del "
-        "plugin (Section B) e instrada un canale su di essa (vedi 4.1)."],
+       ["MULTI OUT acceso ma una sezione non arriva sul suo canale", "Attiva nella DAW le uscite stereo del plugin "
+        "(Section A / Section B) e instrada un canale su ognuna (vedi 4.1)."],
        ["IMPORT PATTERN: 'No patterns or drum patches found'", "Il file non è un file di preset, pattern o suono in "
         "formato testo leggibile da DUALBOX: non viene cambiato nulla."],
        ["Il Belt in SCALE suona un attimo diverso subito dopo un cambio di scala", "La copia trasposta in alta qualità "
@@ -877,7 +883,7 @@ h1("12. Specifiche tecniche")
 table([["Voce", "Valore"],
        ["Formati", "VST3 (macOS, Windows, Linux), Audio Unit (macOS), Standalone"],
        ["macOS", "10.13 o successivo, binari universali Intel x86_64 + Apple Silicon arm64"],
-       ["Uscite", "Stereo (mix A/B); con MULTI OUT due uscite stereo: Sezione A e Sezione B"],
+       ["Uscite", "Stereo (mix A/B); con MULTI OUT uscite stereo separate: Sezione A e Sezione B"],
        ["Voci", "Sezione A: 8 voci sintetiche (+ layer CLICK); Sezione B: 5 voci a campioni"],
        ["Pattern", "A: 12 × fino a 64 step; B: 4 × fino a 64 step + catena di 8 slot"],
        ["LFO", "da 1 a 8 per sezione (default 3); 7 forme; SYNC 8 bar … 1/32 (anche terzine e puntati) o RATE 10 ms … "

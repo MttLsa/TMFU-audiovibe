@@ -153,6 +153,58 @@ static bool units()
         std::printf ("     stop: peak while playing %.3f, after stop %.6f\n", playingPk, stoppedPk);
         check (playingPk > 0.01f && stoppedPk < 1.0e-4f, "transport stop silences texture, shepard and perc");
     }
+    // ---------------------------------------------------------------- 1.2: default = transparent
+    {
+        MicrovibeProcessor p;
+        FakeHead head; p.setPlayHead (&head);
+        p.setPlayConfigDetails (2, 2, 48000, 256); p.prepareToPlay (48000, 256);
+        AudioBuffer<float> b (2, 256), in (2, 256); MidiBuffer m;
+        float maxDiff = 0;
+        for (int blk = 0; blk < 400; ++blk)
+        {
+            head.ppq = blk * 256 / 23225.8;
+            groove (in, blk * 256, 48000, 124); b.makeCopyOf (in); p.processBlock (b, m);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 256; ++i) maxDiff = jmax (maxDiff, std::abs (b.getSample (c, i) - in.getSample (c, i)));
+        }
+        p.setPlayHead (nullptr);
+        std::printf ("     default: max |out - in| = %.7f\n", maxDiff);
+        check (maxDiff < 1.0e-5f, "default state is transparent (mix 100 %, everything off)");
+    }
+    // ---------------------------------------------------------------- 1.2: dry / wet aligned (no flanger)
+    {
+        MicrovibeProcessor p;
+        const auto& I = prm::ids();
+        p.setParam (I.fxSlot[0], (float) prm::def (I.fxSlot[0]).choices.indexOf ("Wobble"));
+        p.setParam (I.wbOn, 1); p.setParam (I.wbAmt, 0); p.setParam (I.wbMix, 1); p.setParam (I.mix, 0.5f);
+        p.setPlayConfigDetails (2, 2, 48000, 256); p.prepareToPlay (48000, 256);
+        AudioBuffer<float> b (2, 256); MidiBuffer m;
+        for (int blk = 0; blk < 200; ++blk) { b.clear(); p.processBlock (b, m); }     // let the dry delay settle
+        b.clear(); b.setSample (0, 10, 1.0f); b.setSample (1, 10, 1.0f);
+        std::vector<float> ir;
+        for (int blk = 0; blk < 4; ++blk) { p.processBlock (b, m); for (int i = 0; i < 256; ++i) ir.push_back (b.getSample (0, i)); b.clear(); }
+        int peaks = 0; float mx = 0;
+        for (auto v : ir) { if (std::abs (v) > 0.2f) ++peaks; mx = jmax (mx, std::abs (v)); }
+        std::printf ("     dry/wet 50 %% with wobble: %d peak(s), max %.3f\n", peaks, mx);
+        check (peaks == 1 && mx > 0.8f, "dry is aligned with the delayed wet (no comb filter)");
+    }
+    // ---------------------------------------------------------------- 1.2: preset with tape / vinyl / wobble: silence on stop
+    {
+        MicrovibeProcessor p; p.loadPreset (0);
+        FakeHead head; p.setPlayHead (&head);
+        p.setPlayConfigDetails (2, 2, 48000, 256); p.prepareToPlay (48000, 256);
+        AudioBuffer<float> b (2, 256); MidiBuffer m;
+        float stoppedPk = 0;
+        for (int blk = 0; blk < 600; ++blk)
+        {
+            head.playing = blk < 200; if (head.playing) head.ppq = blk * 256 / 23225.8;
+            if (head.playing) groove (b, blk * 256, 48000, 124); else b.clear();
+            p.processBlock (b, m);
+            if (blk > 260) stoppedPk = jmax (stoppedPk, b.getMagnitude (0, 0, 256), b.getMagnitude (1, 0, 256));
+        }
+        p.setPlayHead (nullptr);
+        std::printf ("     preset 0 after stop: peak %.8f\n", stoppedPk);
+        check (stoppedPk == 0.0f, "complete silence when the transport is stopped");
+    }
     // ---------------------------------------------------------------- 1.1: drone progression
     {
         MicrovibeProcessor p;

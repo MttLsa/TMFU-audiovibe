@@ -1,4 +1,4 @@
-# MICROVIBE — glitch, texture e FX per minimal e microhouse (v1.1.0)
+# MICROVIBE — glitch, texture e FX per minimal e microhouse (v1.2.0)
 
 Plugin VST3 / AU / Standalone (JUCE 8, C++17) di **TMFU audiovibe**. È un *music effect*: lavora sull'audio della traccia,
 riceve MIDI e ha generatori interni (texture, percussioni organiche, Shepard tone), quindi suona anche da solo.
@@ -8,12 +8,22 @@ riceve MIDI e ha generatori interni (texture, percussioni organiche, Shepard ton
 
 ![Interfaccia](docs/gui_main.png)
 
+## Novità 1.2
+
+- **UNDO / REDO** (pulsanti in alto a destra, Cmd+Z / Cmd+Shift+Z) per le modifiche ai parametri.
+- Il plugin si apre **trasparente**: DRY/WET al 100 %, nessun modulo acceso (anche il Glitch è spento di default), preset "Init".
+- **DRY/WET senza flanger**: il segnale dry viene ritardato quanto la latenza degli effetti a linea di ritardo (Wobble, Vinyl,
+  flutter del Tape), così miscelato con il wet non crea filtri a pettine.
+- **Silenzio con la DAW in stop**: generatori, rumori e code degli effetti si spengono in ~30 ms.
+- Tolti **WIDTH** e **NORM**; il limiter di sicurezza ora lavora solo sopra 0 dBFS.
+- Titolo del plugin in Urbanist Light (come Groovulation).
+
 ## Flusso del segnale
 
 ```
  IN ──┬──────────────────────────────────────────────────────────────┐ (dry)
       │                                                              ▼
- TEXTURE ─┐                                                       DRY/WET ─► WIDTH ─► OUTPUT ─► NORM / limiter
+ TEXTURE ─┐                                                       DRY/WET ─► OUTPUT ─► limiter (0 dBFS)
  PERC  ───┼─► + ─► GLITCH ENGINE ─► FX 1 ─► FX 2 ─► … ─► FX 8 ───────┘
  SHEPARD ─┘
                 ▲ tutto è modulabile: matrice 32 slot, 8 LFO, 4 ENV, 4 RANDOM, 2 FOLLOWER, step delle corsie, 4 MACRO, MIDI
@@ -62,8 +72,8 @@ tasto destro sull'etichetta della corsia = Random / Svuota / Euclid ↔ Grid; cl
 
 ### Stop della DAW
 
-Quando premi stop si fermano texture, drone, Shepard, percussioni, glitch e corsie (dissolvenza di circa 30 ms); solo le code di
-delay e riverbero si spengono in modo naturale. Nella Standalone il plugin suona sempre.
+Quando premi stop si fermano texture, drone, Shepard, percussioni, glitch, corsie, rumori (vinyl, hiss) e code degli effetti:
+dissolvenza di circa 30 ms, poi silenzio completo. Nella Standalone il plugin suona sempre.
 
 ## Preset
 

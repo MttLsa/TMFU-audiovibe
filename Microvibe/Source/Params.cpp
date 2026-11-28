@@ -134,10 +134,8 @@ namespace prm
             group = "Global";
             I_.mix      = f ("g_mix", "Dry/Wet", 0, 1, 1);
             I_.out      = f ("g_out", "Output", -36, 12, 0, 0, "dB");
-            I_.norm     = b ("g_norm", "Norm", false);
             I_.density  = f ("g_density", "Density", 0, 1, 0.5f);
             I_.bpm      = f ("g_bpm", "Tempo (no host)", 60, 200, 124, 0, "bpm");
-            I_.width    = f ("g_width", "Width", 0, 2, 1);
             I_.pattern  = c ("g_pattern", "Pattern", patSel, 0);
             I_.chain    = b ("g_chain", "Pattern Chain", false);
             I_.chainEnd = c ("g_chainend", "Chain End", patSel, 3);
@@ -220,7 +218,7 @@ namespace prm
 
             // ---------------------------------------------------------------- GLITCH
             group = "Glitch";
-            I_.glOn   = b ("gl_on", "Glitch On", true);
+            I_.glOn   = b ("gl_on", "Glitch On", false);
             I_.glMix  = f ("gl_mix", "Glitch Mix", 0, 1, 1);
             I_.glLane = c ("gl_lane", "Glitch Lane", { "MIDI only", "Lane 1", "Lane 2", "Lane 3", "Lane 4" }, 1);
             I_.glProb = f ("gl_prob", "Glitch Probability", 0, 1, 0.35f);

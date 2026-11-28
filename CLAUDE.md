@@ -41,11 +41,13 @@ Ogni prodotto sta nella SUA cartella, con un proprio `CLAUDE.md` (regole e stato
 - Release: tag con prefisso del prodotto, es. `dualbox-v2.17.0`, `fampat-v1.0.0`.
 
 ## Font e lingua dell'interfaccia
-- Font per tutte le scritte: **Inter** (SIL OFL 1.1) — **Regular** testi, **SemiBold** titoli/pulsanti/grassetto.
+- **Titolo del plugin** (nome/logo in alto a sinistra): SEMPRE **Urbanist Light** (SIL OFL 1.1), lo stesso font di Groovulation,
+  per tutti i plugin da qui in poi (`resources/fonts/Urbanist-Light.ttf` in `juce_add_binary_data`, funzione `nameFont`).
+  Modelli: `Groovulation/Source/gui/LookAndFeel.h` (`theme::nameFont`), `Microvibe/Source/PluginEditor.cpp` (`ui::nameFont`).
+  FamPat (logo in Rostex Regular) va ancora convertito.
+- Font per tutte le altre scritte: **Inter** (SIL OFL 1.1) — **Regular** testi, **SemiBold** titoli/pulsanti/grassetto.
   Incorporato nel binario (`resources/fonts/Inter-Regular.ttf` + `Inter-SemiBold.ttf` in `juce_add_binary_data`, licenza OFL accanto),
   usato via `Typeface::createSystemTypefaceFor` + `setDefaultSansSerifTypeface`/`getTypefaceForFont` nel LookAndFeel.
-  Modello: `Microvibe/Source/PluginEditor.cpp` (`ui::typeface`).
-- **Urbanist non si usa più**, nemmeno per logo e nome del plugin nell'intestazione (unica eccezione: logo FamPat in Rostex Regular).
-  I plugin che lo usano ancora vanno convertiti a Inter (vedi "Stato" nel loro `CLAUDE.md`); anche i manuali PDF usano Inter.
+  Modello: `Microvibe/Source/PluginEditor.cpp` (`ui::typeface`). Urbanist si usa SOLO per il titolo; i manuali PDF usano Inter.
 - Nomi di moduli, parametri, pulsanti e titoli in **inglese**; in italiano solo menu contestuali, tooltip, aiuti e manuali.
 

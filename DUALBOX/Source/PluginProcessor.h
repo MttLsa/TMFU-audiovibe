@@ -7,11 +7,13 @@
 #include "dsp/OutputNorm.h"
 #include "dsp/MasterFilter.h"
 
-class TwinboxProcessor : public juce::AudioProcessor, private juce::Timer
+class TwinboxProcessor : public juce::AudioProcessor, private juce::Timer, private juce::AudioProcessorListener
 {
 public:
     TwinboxProcessor();
     ~TwinboxProcessor() override;
+    // output buses: 0 = "Main" (A/B mix; in MULTI OUT Section A, or silent when the "Section A" output is in use),
+    // 1 = "Section B", 2 = "Section A" (multi-out; bus 1 stays Section B so that older sessions keep their routing)
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -37,6 +39,11 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     // ------------------------------------------------------------------ public API for the editor
+    // undo / redo of parameter edits (one transaction per gesture)
+    juce::UndoManager undo;
+    void undoEdit() { undo.undo(); }
+    void redoEdit() { undo.redo(); }
+
     juce::AudioProcessorValueTreeState apvts;
     ModMatrix mod;                       // 3 LFOs per section: the engines read the modulated parameters
     SampleLibrary library;
@@ -66,7 +73,16 @@ public:
     juce::ValueTree uiState { "UI" };   // editor persistent state (e.g. GLOBAL panel expanded)
 
 private:
-    void timerCallback() override;      // morph interpolation on the message thread
+    void timerCallback() override;      // morph interpolation + section filter HP/BP/LP exclusivity (message thread)
+    void enforceFilterExclusive();
+    std::array<std::array<bool, 3>, 2> filterOnPrev {};
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const juce::AudioProcessorListener::ChangeDetails&) override {}
+    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override
+    {
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr
+            && juce::MessageManager::getInstance()->isThisTheMessageThread()) undo.beginNewTransaction();
+    }
     void applyMorph (float m);
 
     std::array<juce::String, params::numMicroChannels> microNames;
@@ -78,9 +94,10 @@ private:
     bool   wasPlaying = false;
     std::atomic<bool> transportPlaying { false }, hostPlaying { false };
 
-    // master filter (HP / BP / LP in series); B has its own instance for the multi-out mode
-    MasterFilter mfMix, mfB;
-    SafetyLimiter safetyB;            // output 2 (multi-out) never clips either
+    // section filters (HP / BP / LP, one at a time), one per section
+    MasterFilter mfA, mfB;
+    std::array<std::array<std::atomic<float>*, 7>, 2> pSf {};   // [section][hp_on, hp, bp_on, bp, lp_on, lp, res]
+    SafetyLimiter safetyB, safetyA2;  // multi-out outputs ("Section B", "Section A") never clip either
     bool multiActive() const;
     OutputNorm normA, normB;          // NORM buttons of Section A / B
     SafetyLimiter safety;             // output never clips
@@ -99,8 +116,8 @@ private:
     float lastMorph = -1.0f;
     std::vector<juce::RangedAudioParameter*> morphParams;   // ordered [ch][suffix]
 
-    std::atomic<float>* pXfade {}, *pRes {}, *pMaster {}, *pTempo {}, *pRun {}, *pMorph {};
-    std::atomic<float>* pHpOn {}, *pHp {}, *pBpOn {}, *pBp {}, *pLpOn {}, *pLp {}, *pMulti {};
+    std::atomic<float>* pXfade {}, *pMaster {}, *pTempo {}, *pRun {}, *pMorph {};
+    std::atomic<float>* pMulti {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TwinboxProcessor)
 };

@@ -1115,6 +1115,8 @@ LimeSection::LimeSection (TwinboxProcessor& p) : proc (p)
     seq = std::make_unique<LimeSeqPanel> (p, false);
     lfo = std::make_unique<LfoPanel> (p, 1);
     addAndMakeVisible (*lfo);
+    sectionFilter = std::make_unique<SectionFilterPanel> (p, 1, theme::accentB);
+    addAndMakeVisible (*sectionFilter);
     seq->setExpandable ([this] { openWindow ("seq", "Section B - Sequencer (64 steps)", [this] { return new LimeSeqPanel (proc, true); }, 1400, 640); });
     addAndMakeVisible (*seq);
 
@@ -1236,10 +1238,12 @@ void LimeSection::resized()
 
     r.removeFromTop (6);
     auto row3 = r;
-    xfx->setBounds (row3.removeFromLeft (W * 22 / 100).reduced (2, 0));
-    delay->setBounds (row3.removeFromLeft (W * 19 / 100).reduced (2, 0));
-    lfo->setBounds (row3.removeFromLeft (W * 21 / 100).reduced (2, 0));
-    mix->setBounds (row3.removeFromLeft (W * 9 / 100).reduced (2, 0));
-    eq->setBounds (row3.removeFromLeft (W * 11 / 100).reduced (2, 0));
+    sectionFilter->setBounds (row3.removeFromRight (jmax (210, W * 14 / 100)).reduced (2, 0));
+    const int W3 = row3.getWidth();
+    xfx->setBounds (row3.removeFromLeft (W3 * 22 / 100).reduced (2, 0));
+    delay->setBounds (row3.removeFromLeft (W3 * 19 / 100).reduced (2, 0));
+    lfo->setBounds (row3.removeFromLeft (W3 * 21 / 100).reduced (2, 0));
+    mix->setBounds (row3.removeFromLeft (W3 * 9 / 100).reduced (2, 0));
+    eq->setBounds (row3.removeFromLeft (W3 * 11 / 100).reduced (2, 0));
     filter->setBounds (row3.reduced (2, 0));
 }
