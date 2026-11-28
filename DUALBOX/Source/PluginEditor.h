@@ -25,6 +25,7 @@ private:
     TwinboxProcessor& proc;
     MicroSection sectionA;
     LimeSection  sectionB;
+    juce::TextButton undoBtn { "UNDO" }, redoBtn { "REDO" };
     std::array<std::unique_ptr<ExpandWindow>, 2> browsers;
 };
 
@@ -35,6 +36,7 @@ public:
     ~TwinboxEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     void updateSizeForGlobal();

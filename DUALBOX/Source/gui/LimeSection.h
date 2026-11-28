@@ -1,5 +1,6 @@
 #pragma once
 #include "LfoPanel.h"
+#include "SectionFilter.h"
 #include "SectionButtons.h"
 #include "LookAndFeel.h"
 #include "../PluginProcessor.h"
@@ -262,6 +263,7 @@ private:
     juce::OwnedArray<LimeModulePanel> modules;
     std::map<juce::String, std::unique_ptr<ExpandWindow>> windows;
     std::unique_ptr<LfoPanel> lfo;   // 3 LFOs for Section B (FX row)
+    std::unique_ptr<SectionFilterPanel> sectionFilter;   // HP / BP / LP of this section (ex master filter)
 };
 
 // helper used by the FX window and the main view

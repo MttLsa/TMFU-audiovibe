@@ -10,7 +10,8 @@ DUALBOX è uno strumento VST3/AU (JUCE 8, C++17) che unisce due drum machine in 
 |---|---|
 | **A — Drum Synth** (in alto) | 8 canali di percussioni sintetiche, 12 pattern (A–L) fino a **64 step** con Trigger / Accent / Fill, Swing, Fill Rate, Morph, **fino a 8 LFO** |
 | **B — Groovebox** (in basso) | 5 voci a campioni (Kick, Snare, Hat, **Belt**, **Capsule**), sequencer A–D fino a **64 step** con catena di pattern e motore **Remix**, effetti Filter / EQ / Delay / xFx (23 modi) / Mix / Out, **fino a 8 LFO**, pulsanti **NORM** e **MIDI** |
-| **GLOBAL CONTROL** (a destra, comprimibile) | Crossfader A↔B, filtri master **HP / BP / LP** (ognuno on/off) + **Resonance**, Master, Tempo / Run, **MULTI OUT** |
+| **SECTION FILTER** (in ogni sezione) | Filtro della sezione **HP / BP / LP** (uno alla volta) + **Resonance** e curva |
+| **GLOBAL CONTROL** (a destra, comprimibile) | Crossfader A↔B, Master, Tempo / Run, **MULTI OUT** |
 
 📖 **Manuale d'uso completo (PDF):** [docs/DUALBOX_Manuale_v2.17.0.pdf](docs/DUALBOX_Manuale_v2.17.0.pdf)
 
@@ -23,6 +24,16 @@ I testi delle licenze dei componenti usati (JUCE, VST 3 SDK, Audio Unit SDK, Sig
 raccolti in `THIRD_PARTY_NOTICES.txt`, generato da `tools/make_notices.py` durante la creazione dell'installer e installato
 in `/Users/Shared/Dualbox` e dentro i bundle AU / VST3. I crediti dei campioni sono in
 [`resources/SAMPLE_CREDITS.md`](resources/SAMPLE_CREDITS.md).
+
+## Novità 2.18
+
+- **UNDO / REDO** (pulsanti in alto a destra, Cmd+Z / Cmd+Shift+Z) per le modifiche ai parametri.
+- **Filtro per sezione**: il filtro master lascia GLOBAL CONTROL e diventa un pannello **SECTION FILTER** nella Sezione A e uno nella
+  Sezione B, uguale a prima ma con **HP, BP e LP attivabili uno alla volta**. Le sessioni salvate copiano il vecchio filtro master
+  in entrambe le sezioni.
+- **MULTI OUT**: tre uscite stereo, **Main**, **Section B** e **Section A**: la DAW vede entrambe le sezioni come ingressi
+  delle tracce audio. Se l'uscita "Section A" non è usata, la Sezione A resta sull'uscita principale (come nella 2.17).
+- Titolo del plugin in Urbanist Light (come Groovulation).
 
 ## Novità 2.17
 
@@ -74,10 +85,10 @@ in `/Users/Shared/Dualbox` e dentro i bundle AU / VST3. I crediti dei campioni s
 ## Flusso del segnale
 
 ```
- A: 8 voci sintetiche ─► Level A ───────────────────────────────┐
-                                                               ├─► Mix A/B ─► HP ─► BP ─► LP (+ Res) ─► Master
+ A: 8 voci sintetiche ─► Level A ─► FILTER A (HP|BP|LP) ──────┐
+                                                               ├─► Mix A/B ─► Master
  B: Kick Snare Hat Belt Capsule ─► Filter ─► EQ/Sat ──────┬─┘
-                                   └─► Delay ─► xFx ─► FX Mix ┘ ─► Trash ─► Gain (= Level B) ─► NORM
+                                   └─► Delay ─► xFx ─► FX Mix ┘ ─► Trash ─► Gain (= Level B) ─► NORM ─► FILTER B (HP|BP|LP)
 ```
 
 Il crossfader è lineare: al centro hai il 50 % di A e il 50 % di B.
@@ -251,7 +262,7 @@ xvfb-run ./build/DualboxTest_artefacts/Release/DualboxTest ./out [percorso/file.
 ```
 
 Cosa controlla il test:
-- il rendering della sezione A, della sezione B e del filtro master;
+- il rendering della sezione A, della sezione B e dei filtri di sezione;
 - tutti i 23 modi xFx;
 - i 256 preset;
 - il salvataggio e ripristino dello stato;

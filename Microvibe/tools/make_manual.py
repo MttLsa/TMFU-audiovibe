@@ -17,13 +17,14 @@ version = sys.argv[2] if len(sys.argv) > 2 else "1.0.0"
 presets = json.load(open(os.path.join(ROOT, "resources", "presets.json")))
 OUT = os.path.join(ROOT, "docs", "Microvibe_Manuale_v%s.pdf" % version)
 
-# house font: Urbanist (Light + SemiBold) (resources/fonts, SIL OFL 1.1) for every text in the manual
+# house font: Inter (Regular + SemiBold) (resources/fonts, SIL OFL 1.1) for every text in the manual
+# (the reportlab family keeps the internal alias "Urbanist" so that the styles below stay unchanged)
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.fonts import addMapping
 FONTS = os.path.join(ROOT, "resources", "fonts")
-pdfmetrics.registerFont(TTFont("Urbanist", os.path.join(FONTS, "Urbanist-Light.ttf")))
-pdfmetrics.registerFont(TTFont("Urbanist-SemiBold", os.path.join(FONTS, "Urbanist-SemiBold.ttf")))
+pdfmetrics.registerFont(TTFont("Urbanist", os.path.join(FONTS, "Inter-Regular.ttf")))
+pdfmetrics.registerFont(TTFont("Urbanist-SemiBold", os.path.join(FONTS, "Inter-SemiBold.ttf")))
 for bold, italic, face in ((0, 0, "Urbanist"), (1, 0, "Urbanist-SemiBold"), (0, 1, "Urbanist"), (1, 1, "Urbanist-SemiBold")):
     addMapping("Urbanist", bold, italic, face)
 
@@ -75,13 +76,15 @@ p("Apri <i>Microvibe-%s-macOS.pkg</i>: installa l'AU in /Library/Audio/Plug-Ins/
   "<b>TMFU audiovibe</b>. In Logic Pro si carica come <i>Audio FX → Effetti MIDI-controllati</i> (AU music effect); "
   "in Ableton Live, Bitwig, Reaper come effetto audio VST3." % version)
 h2("Flusso del segnale")
-story.append(Paragraph("IN → [TEXTURE + PERC + SHEPARD] → GLITCH → FX 1 … FX 8 → DRY/WET → WIDTH → OUTPUT → NORM / limiter", ParagraphStyle("code", parent=P, fontSize=8.5)))
+story.append(Paragraph("IN → [TEXTURE + PERC + SHEPARD] → GLITCH → FX 1 … FX 8 → DRY/WET → OUTPUT → limiter (0 dBFS)", ParagraphStyle("code", parent=P, fontSize=8.5)))
 h2("Testata")
 bullets([
     "<b>Preset</b>: menu per categorie, frecce &lt; &gt; per scorrere. Il volume di uscita non cambia con i preset.",
     "<b>MACRO 1–4</b>: nei preset sono collegate a densità/glitch, spazio, sporcizia, tono. Il chip M1…M4 sotto ogni macro si trascina su qualsiasi manopola.",
     "<b>DENSITY</b>: aumenta o diminuisce tutti gli eventi probabilistici (glitch, percussioni, ratchet). Al centro (0,5) le probabilità sono quelle impostate; a 0 non suona niente; a 1 la probabilità diventa 1-(1-p)².",
-    "<b>DRY/WET</b>, <b>WIDTH</b>, <b>OUTPUT</b>. <b>NORM</b>: porta l'uscita verso un livello medio costante e attiva un limiter a −1 dBFS (senza NORM il limiter di sicurezza è a −0,3 dBFS). Il LED rosso sopra il meter indica che il limiter lavora.",
+    "<b>DRY/WET</b> (il dry è allineato al ritardo degli effetti Wobble / Vinyl / Tape, niente effetto flanger) e <b>OUTPUT</b>. Un limiter di sicurezza lavora solo sopra 0 dBFS; il LED rosso sopra il meter indica che sta lavorando.",
+    "<b>UNDO</b> / <b>REDO</b> (o Cmd+Z / Cmd+Shift+Z): annulla e ripristina le modifiche ai parametri.",
+    "All'apertura il plugin è trasparente: DRY/WET al 100 % e nessun modulo acceso (preset \"Init\").",
 ])
 
 # ------------------------------------------------------------------------------------------- sources

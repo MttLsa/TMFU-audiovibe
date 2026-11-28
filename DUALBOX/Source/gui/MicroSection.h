@@ -1,5 +1,6 @@
 #pragma once
 #include "LfoPanel.h"
+#include "SectionFilter.h"
 #include "SectionButtons.h"
 #include "LookAndFeel.h"
 #include "../PluginProcessor.h"
@@ -138,6 +139,7 @@ private:
 
     MicroPatchEditor patch;
     std::unique_ptr<LfoPanel> lfo;   // 3 LFOs for Section A
+    std::unique_ptr<SectionFilterPanel> sectionFilter;   // HP / BP / LP of this section (ex master filter)
     std::unique_ptr<juce::Component> clickPanel;   // CLICK: transient layer of the Kick (channel 1)
 
     // pattern panel

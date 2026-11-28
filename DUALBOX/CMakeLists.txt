@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version")
 set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "macOS architectures")
 
-project(DUALBOX VERSION 2.17.0 LANGUAGES C CXX)
+project(DUALBOX VERSION 2.18.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -60,7 +60,8 @@ target_sources(Dualbox PRIVATE
   Source/gui/MicroSection.cpp
   Source/gui/LimeSection.cpp
   Source/gui/LfoPanel.cpp
-  Source/gui/GlobalPanel.cpp)
+  Source/gui/GlobalPanel.cpp
+  Source/gui/SectionFilter.cpp)
 
 target_include_directories(Dualbox PRIVATE Source)
 
@@ -70,7 +71,8 @@ juce_add_binary_data(DualboxData SOURCES
   resources/presets_A.json
   resources/presets_B.json
   resources/fonts/Inter-Regular.ttf
-  resources/fonts/Inter-SemiBold.ttf)
+  resources/fonts/Inter-SemiBold.ttf
+  resources/fonts/Urbanist-Light.ttf)
 set_target_properties(DualboxData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(APPLE)
@@ -103,7 +105,7 @@ if(DUALBOX_BUILD_TESTS)
   target_sources(DualboxTest PRIVATE tests/TestMain.cpp
     Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Params.cpp
     Source/dsp/SampleLibrary.cpp Source/dsp/KeyAnalysis.cpp Source/dsp/BeltStretch.cpp Source/dsp/MicroEngine.cpp Source/dsp/LimeEngine.cpp Source/dsp/LimeFX.cpp Source/dsp/ModMatrix.cpp
-    Source/Presets.cpp Source/PatternImport.cpp Source/gui/PresetBrowser.cpp Source/gui/LookAndFeel.cpp Source/gui/MicroSection.cpp Source/gui/LimeSection.cpp Source/gui/LfoPanel.cpp Source/gui/GlobalPanel.cpp)
+    Source/Presets.cpp Source/PatternImport.cpp Source/gui/PresetBrowser.cpp Source/gui/LookAndFeel.cpp Source/gui/MicroSection.cpp Source/gui/LimeSection.cpp Source/gui/LfoPanel.cpp Source/gui/GlobalPanel.cpp Source/gui/SectionFilter.cpp)
   target_include_directories(DualboxTest PRIVATE Source)
   target_compile_definitions(DualboxTest PRIVATE ${DUALBOX_ACCEL} JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="DUALBOX"
     JUCE_STANDALONE_APPLICATION=0 JUCE_MODAL_LOOPS_PERMITTED=1)

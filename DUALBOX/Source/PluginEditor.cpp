@@ -1,6 +1,6 @@
 #include "PluginEditor.h"
 #ifndef JucePlugin_VersionString
- #define JucePlugin_VersionString "2.17.0"
+ #define JucePlugin_VersionString "2.18.0"
 #endif
 
 using namespace juce;
@@ -12,6 +12,11 @@ MainView::MainView (TwinboxProcessor& p) : global (p), proc (p), sectionA (p), s
     addAndMakeVisible (sectionA);
     addAndMakeVisible (sectionB);
     addAndMakeVisible (global);
+    for (auto* b : { &undoBtn, &redoBtn }) addAndMakeVisible (b);
+    undoBtn.setTooltip ("Annulla l'ultima modifica (Cmd+Z)");
+    redoBtn.setTooltip ("Ripristina la modifica annullata (Cmd+Shift+Z)");
+    undoBtn.onClick = [this] { proc.undoEdit(); };
+    redoBtn.onClick = [this] { proc.redoEdit(); };
 }
 
 int MainView::designWidth() const
@@ -43,7 +48,7 @@ void MainView::paint (Graphics& g)
     // ---- title bar with the DUALBOX wordmark
     auto bar = Rectangle<float> ((float) margin, 6.0f, (float) sectionWidth(), (float) titleH - 12.0f);
     GlyphArrangement ga;
-    const auto f = theme::font (26.0f, true).withExtraKerningFactor (0.18f);
+    const auto f = theme::nameFont (30.0f).withExtraKerningFactor (0.12f);
     const float logoBase = bar.getCentreY() + 4.0f;              // wordmark raised a little to make room for the maker line
     ga.addLineOfText (f, "DUAL", bar.getX() + 4.0f, logoBase);
     const float dualW = ga.getBoundingBox (0, -1, true).getWidth();
@@ -68,7 +73,7 @@ void MainView::paint (Graphics& g)
     g.setFont (theme::font (12.0f));
     g.drawText ("dual groovebox  /  synth drums + sample groovebox", (int) (x + 28.0f), (int) (midY - 10.0f), 400, 20, Justification::centredLeft);
     g.setColour (theme::textDim.withAlpha (0.6f));
-    g.drawText (String ("v") + JucePlugin_VersionString, bar.toNearestInt().withTrimmedRight (6), Justification::centredRight);
+    g.drawText (String ("v") + JucePlugin_VersionString, bar.toNearestInt().withTrimmedRight (6 + 2 * 68), Justification::centredRight);
 }
 
 void MainView::resized()
@@ -78,6 +83,8 @@ void MainView::resized()
     sectionB.setBounds (margin, titleH + heightA + margin, sw, heightB);
     const int gx = margin + sw + margin;
     global.setBounds (gx, margin, getWidth() - gx - margin, designHeight - 2 * margin);
+    redoBtn.setBounds (margin + sw - 64, 10, 62, 24);
+    undoBtn.setBounds (margin + sw - 130, 10, 62, 24);
 }
 
 //==============================================================================
@@ -86,6 +93,7 @@ TwinboxEditor::TwinboxEditor (TwinboxProcessor& p) : AudioProcessorEditor (&p), 
     setLookAndFeel (&lnf);
     LookAndFeel::setDefaultLookAndFeel (&lnf);
     addAndMakeVisible (view);
+    setWantsKeyboardFocus (true);
     scale = (float) proc.uiState.getProperty ("scale", 0.8f);
     view.global.onToggle = [this] { resized(); };
     setResizable (true, true);
@@ -107,6 +115,17 @@ TwinboxEditor::~TwinboxEditor()
 void TwinboxEditor::updateSizeForGlobal() { resized(); }
 
 void TwinboxEditor::paint (Graphics& g) { g.fillAll (theme::bg); }
+
+bool TwinboxEditor::keyPressed (const KeyPress& k)
+{
+    if (k.getKeyCode() == 'Z' && k.getModifiers().isCommandDown())
+    {
+        if (k.getModifiers().isShiftDown()) proc.redoEdit(); else proc.undoEdit();
+        return true;
+    }
+    if (k.getKeyCode() == 'Y' && k.getModifiers().isCommandDown()) { proc.redoEdit(); return true; }
+    return false;
+}
 
 void TwinboxEditor::resized()
 {

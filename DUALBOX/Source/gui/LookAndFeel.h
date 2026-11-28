@@ -28,6 +28,8 @@ namespace theme
     {
         return juce::Font (juce::FontOptions (uiTypeface (bold)).withHeight (h));
     }
+    // plug-in title (DUALBOX wordmark) only: Urbanist Light, the title font of every TMFU plug-in (as Groovulation)
+    juce::Font nameFont (float h);
 }
 
 class TwinLookAndFeel : public juce::LookAndFeel_V4

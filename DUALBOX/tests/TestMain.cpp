@@ -189,10 +189,14 @@ int main (int argc, char** argv)
         {
             TwinboxProcessor p;
             waitLibrary (p);
-            setP (p, params::gRun, 1); setP (p, params::gXfade, c.xfade); setP (p, params::gRes, c.res);
-            if (c.mode == 0) { setP (p, params::gHpOn, 1); setP (p, params::gHp, c.cutoff); }
-            if (c.mode == 1) { setP (p, params::gBpOn, 1); setP (p, params::gBp, c.cutoff); }
-            if (c.mode == 2) { setP (p, params::gLpOn, 1); setP (p, params::gLp, c.cutoff); }
+            setP (p, params::gRun, 1); setP (p, params::gXfade, c.xfade);
+            for (int s = 0; s < 2; ++s)
+            {
+                setP (p, params::sfId (s, "res"), c.res);
+                if (c.mode == 0) { setP (p, params::sfId (s, "hp_on"), 1); setP (p, params::sfId (s, "hp"), c.cutoff); }
+                if (c.mode == 1) { setP (p, params::sfId (s, "bp_on"), 1); setP (p, params::sfId (s, "bp"), c.cutoff); }
+                if (c.mode == 2) { setP (p, params::sfId (s, "lp_on"), 1); setP (p, params::sfId (s, "lp"), c.cutoff); }
+            }
             setP (p, params::aFill, 1);
             auto st = render (p, 6.0, outDir.getChildFile (String ("render_") + c.name + ".wav"));
             report (String ("render ") + c.name, st.nans == 0 && st.peak > 0.01f,
@@ -209,19 +213,28 @@ int main (int argc, char** argv)
             return render (q, 5.0).rms;
         };
         auto mk = [] { auto q = std::make_unique<TwinboxProcessor>(); waitLibrary (*q); return q; };
+        // section filters: both sections set the same way
+        auto both2 = [] (TwinboxProcessor& q, const char* key, float v) { setP (q, params::sfId (0, key), v); setP (q, params::sfId (1, key), v); };
         auto p0 = mk(); const double off = rms (*p0, [] {});
-        auto p1 = mk(); const double open = rms (*p1, [&] { for (auto* id : { params::gHpOn, params::gLpOn }) setP (*p1, id, 1);
-                                                            setP (*p1, params::gHp, 20); setP (*p1, params::gLp, 20000); });
-        auto p2 = mk(); const double hpClosed = rms (*p2, [&] { setP (*p2, params::gHpOn, 1); setP (*p2, params::gHp, 4000); });
-        auto p3 = mk(); const double lpClosed = rms (*p3, [&] { setP (*p3, params::gLpOn, 1); setP (*p3, params::gLp, 150); });
-        auto p4 = mk(); const double both = rms (*p4, [&] { setP (*p4, params::gHpOn, 1); setP (*p4, params::gLpOn, 1);
-                                                            setP (*p4, params::gHp, 300); setP (*p4, params::gLp, 3000); });
+        auto p1 = mk(); const double open = rms (*p1, [&] { both2 (*p1, "hp_on", 1); both2 (*p1, "hp", 20); });
+        auto p2 = mk(); const double hpClosed = rms (*p2, [&] { both2 (*p2, "hp_on", 1); both2 (*p2, "hp", 4000); });
+        auto p3 = mk(); const double lpClosed = rms (*p3, [&] { both2 (*p3, "lp_on", 1); both2 (*p3, "lp", 150); });
+        auto p5 = mk(); const double lpA = rms (*p5, [&] { setP (*p5, params::sfId (0, "lp_on"), 1); setP (*p5, params::sfId (0, "lp"), 150); });
         auto db = [&] (double x) { return Decibels::gainToDecibels ((float) (x / off)); };
-        report ("master HP / BP / LP (mirrored)", std::abs (db (open)) < 0.1 && db (hpClosed) < -6.0 && db (lpClosed) < -1.5 && db (both) < -1.0 && db (both) > -20.0,
-                "HP 20 Hz + LP 20 kHz on: " + String (db (open), 2) + " dB (transparent); HP 4 kHz " + String (db (hpClosed), 1)
-                + " dB; LP 150 Hz " + String (db (lpClosed), 1) + " dB; HP 300 + LP 3k " + String (db (both), 1) + " dB");
+        report ("section HP / BP / LP", std::abs (db (open)) < 0.1 && db (hpClosed) < -6.0 && db (lpClosed) < -1.5 && db (lpA) < -0.3,
+                "HP 20 Hz on: " + String (db (open), 2) + " dB (transparent); HP 4 kHz " + String (db (hpClosed), 1)
+                + " dB; LP 150 Hz " + String (db (lpClosed), 1) + " dB; LP 150 Hz on A only " + String (db (lpA), 1) + " dB");
 
-        // multi-out: two stereo outputs, A on the main one, B on output 2
+        // HP / BP / LP of a section: switching one on switches the others off
+        {
+            TwinboxProcessor q; waitLibrary (q);
+            setP (q, params::sfId (0, "hp_on"), 1); MessageManager::getInstance()->runDispatchLoopUntil (120);
+            setP (q, params::sfId (0, "lp_on"), 1); MessageManager::getInstance()->runDispatchLoopUntil (120);
+            auto on = [&] (const char* k) { return q.apvts.getRawParameterValue (params::sfId (0, k))->load() > 0.5f; };
+            report ("section filter: one at a time", ! on ("hp_on") && ! on ("bp_on") && on ("lp_on"), "HP on, then LP on -> HP switched off");
+        }
+
+        // multi-out: "Section B" output (bus 1) and "Section A" output (bus 2); without "Section A", A stays on main
         auto multiRender = [] (float aLevel, float bLevel) -> std::pair<double, double>
         {
             TwinboxProcessor q; waitLibrary (q);
@@ -243,6 +256,25 @@ int main (int argc, char** argv)
         };
         const auto onlyB = multiRender (-60, 0);     // Section A silenced -> main output ~ silent, output 2 plays
         const auto onlyA = multiRender (0, -60);     // Section B silenced -> output 2 ~ silent, main plays
+        // three outputs: A on "Section A", B on "Section B", main silent
+        {
+            TwinboxProcessor q; waitLibrary (q);
+            auto layout = q.getBusesLayout();
+            layout.outputBuses.getReference (1) = AudioChannelSet::stereo();
+            layout.outputBuses.getReference (2) = AudioChannelSet::stereo();
+            const bool okLayout = q.setBusesLayout (layout);
+            setP (q, params::gMulti, 1); setP (q, params::gRun, 1); setP (q, params::aFill, 1);
+            q.prepareToPlay (48000, 512);
+            AudioBuffer<float> buf (6, 512); MidiBuffer m;
+            double e[3] {};
+            for (int b2 = 0; b2 < 48000 * 4 / 512; ++b2)
+            {
+                q.processBlock (buf, m);
+                for (int o = 0; o < 3; ++o) for (int i = 0; i < 512; ++i) e[o] += buf.getSample (o * 2, i) * buf.getSample (o * 2, i);
+            }
+            report ("multi-out (A and B outputs)", okLayout && e[0] == 0.0 && e[1] > 0.01 && e[2] > 0.01,
+                    "main " + String (std::sqrt (e[0]), 3) + " / Section B " + String (std::sqrt (e[1]), 3) + " / Section A " + String (std::sqrt (e[2]), 3));
+        }
         report ("multi-out (A main, B output 2)", onlyB.first >= 0 && onlyB.first < onlyB.second * 0.05 && onlyA.second < onlyA.first * 0.05 && onlyA.first > 0.1,
                 "A off: main " + String (onlyB.first, 3) + " / out2 " + String (onlyB.second, 3) + "; B off: main " + String (onlyA.first, 3) + " / out2 " + String (onlyA.second, 3));
     }
