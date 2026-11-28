@@ -12,9 +12,10 @@ namespace
 }
 
 TwinboxProcessor::TwinboxProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Main (A + B / A)", juce::AudioChannelSet::stereo(), true)
-                                       .withOutput ("Section B", juce::AudioChannelSet::stereo(), false)),
-      apvts (*this, nullptr, "DUALBOX", params::createLayout())
+    : AudioProcessor (BusesProperties().withOutput ("Main", juce::AudioChannelSet::stereo(), true)
+                                       .withOutput ("Section B", juce::AudioChannelSet::stereo(), false)
+                                       .withOutput ("Section A", juce::AudioChannelSet::stereo(), false)),
+      apvts (*this, &undo, "DUALBOX", params::createLayout())
 {
     mod.init (apvts);
     micro.bind (mod);
@@ -27,11 +28,12 @@ TwinboxProcessor::TwinboxProcessor()
     for (int i = 0; i < numMicroChannels; ++i) microNames[(size_t) i] = names[i];
 
     pXfade = apvts.getRawParameterValue (gXfade);
-    pHpOn = apvts.getRawParameterValue (gHpOn); pHp = apvts.getRawParameterValue (gHp);
-    pBpOn = apvts.getRawParameterValue (gBpOn); pBp = apvts.getRawParameterValue (gBp);
-    pLpOn = apvts.getRawParameterValue (gLpOn); pLp = apvts.getRawParameterValue (gLp);
+    {
+        static const char* keys[] { "hp_on", "hp", "bp_on", "bp", "lp_on", "lp", "res" };
+        for (int s = 0; s < 2; ++s)
+            for (int k = 0; k < 7; ++k) pSf[(size_t) s][(size_t) k] = apvts.getRawParameterValue (sfId (s, keys[k]));
+    }
     pMulti = apvts.getRawParameterValue (gMulti);
-    pRes = apvts.getRawParameterValue (gRes);
     pMaster = apvts.getRawParameterValue (gMaster);
     pTempo = apvts.getRawParameterValue (gTempo);
     pRun = apvts.getRawParameterValue (gRun);
@@ -45,24 +47,30 @@ TwinboxProcessor::TwinboxProcessor()
             morphParams.push_back (apvts.getParameter (a (ch, s)));
 
     uiState.setProperty ("globalExpanded", true, nullptr);
+    addListener (this);
     startTimerHz (30);
 }
 
-TwinboxProcessor::~TwinboxProcessor() { stopTimer(); }
+TwinboxProcessor::~TwinboxProcessor() { stopTimer(); removeListener (this); }
 
 bool TwinboxProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) return false;
-    // optional second stereo output (multi-out: Section B)
+    // optional stereo outputs for MULTI OUT: "Section B" and "Section A"
     for (int i = 1; i < layouts.outputBuses.size(); ++i)
         if (! layouts.outputBuses[i].isDisabled() && layouts.outputBuses[i] != juce::AudioChannelSet::stereo()) return false;
-    return layouts.outputBuses.size() <= 2;
+    return layouts.outputBuses.size() <= 3;
+}
+
+static bool busOn (const juce::AudioProcessor& p, int index)
+{
+    auto* b = p.getBus (false, index);
+    return b != nullptr && b->isEnabled() && b->getNumberOfChannels() == 2;
 }
 
 bool TwinboxProcessor::multiActive() const
 {
-    return pMulti->load() > 0.5f && getBusCount (false) > 1 && getBus (false, 1) != nullptr && getBus (false, 1)->isEnabled()
-        && getBus (false, 1)->getNumberOfChannels() == 2;
+    return pMulti->load() > 0.5f && (busOn (*this, 1) || busOn (*this, 2));
 }
 
 void TwinboxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -72,7 +80,7 @@ void TwinboxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     lime.prepare (sampleRate, samplesPerBlock);
     bufA.setSize (2, samplesPerBlock);
     bufB.setSize (2, samplesPerBlock);
-    mfMix.reset(); mfB.reset(); safetyB.prepare (sampleRate);
+    mfA.reset(); mfB.reset(); safetyB.prepare (sampleRate); safetyA2.prepare (sampleRate);
     normA.prepare (sampleRate); normB.prepare (sampleRate); safety.prepare (sampleRate);
     secLimA.prepare (sampleRate); secLimB.prepare (sampleRate);
     midiA.reserve (256); midiB.reserve (256);
@@ -145,19 +153,26 @@ void TwinboxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     lime.process  (bufB.getWritePointer (0), bufB.getWritePointer (1), n, bt, midiB);
     normA.process (bufA.getWritePointer (0), bufA.getWritePointer (1), n, pNormA->load() > 0.5f);
     normB.process (bufB.getWritePointer (0), bufB.getWritePointer (1), n, pNormB->load() > 0.5f);
+    // ------------------------------------------------------------ section filters (HP / BP / LP, one at a time)
+    for (int s = 0; s < 2; ++s)
+    {
+        const auto& p = pSf[(size_t) s];
+        MasterFilter::Settings fs;
+        fs.hpOn = p[0]->load() > 0.5f; fs.hp = p[1]->load();
+        fs.bpOn = ! fs.hpOn && p[2]->load() > 0.5f; fs.bp = p[3]->load();         // never more than one (automation)
+        fs.lpOn = ! fs.hpOn && ! fs.bpOn && p[4]->load() > 0.5f; fs.lp = p[5]->load();
+        fs.res = p[6]->load();
+        auto& buf = s == 0 ? bufA : bufB;
+        (s == 0 ? mfA : mfB).process (buf.getWritePointer (0), buf.getWritePointer (1), n, sr, fs);
+    }
     secLimA.process (bufA.getWritePointer (0), bufA.getWritePointer (1), n);
     secLimB.process (bufB.getWritePointer (0), bufB.getWritePointer (1), n);
 
-    // ------------------------------------------------------------ A/B mix -> master filter -> master volume
-    // normal: one stereo output = linear A/B crossfade.  MULTI OUT (and output 2 enabled in the host): Section A on the
-    // main output, Section B on output 2, each through its own master filter + master volume (crossfader not used)
+    // ------------------------------------------------------------ A/B mix -> master volume
+    // normal: one stereo output = linear A/B crossfade.  MULTI OUT: Section B on the "Section B" output, Section A on
+    // the "Section A" output (or on the main output when "Section A" is not enabled in the host); crossfader not used
     const float xTarget = pXfade->load() * 0.01f;
     const float master = juce::Decibels::decibelsToGain (pMaster->load(), -60.0f);
-    MasterFilter::Settings fs;
-    fs.hpOn = pHpOn->load() > 0.5f; fs.hp = pHp->load();
-    fs.bpOn = pBpOn->load() > 0.5f; fs.bp = pBp->load();
-    fs.lpOn = pLpOn->load() > 0.5f; fs.lp = pLp->load();
-    fs.res = pRes->load();
     const bool multi = multiActive();
 
     auto mainOut = getBusBuffer (buffer, false, 0);
@@ -173,15 +188,16 @@ void TwinboxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     if (multi)
     {
-        auto out2 = getBusBuffer (buffer, false, 1);
-        auto* o2L = out2.getWritePointer (0); auto* o2R = out2.getWritePointer (1);
-        for (int i = 0; i < n; ++i) { oL[i] = aL[i]; oR[i] = aR[i]; o2L[i] = bL[i]; o2R[i] = bR[i]; }
-        mfMix.process (oL, oR, n, sr, fs);
-        mfB.process (o2L, o2R, n, sr, fs);
-        for (int i = 0; i < n; ++i) { oL[i] *= master; oR[i] *= master; o2L[i] *= master; o2R[i] *= master; }
-        safety.process (oL, oR, n);                          // both outputs never clip (ceiling -0.3 dBFS)
-        safetyB.process (o2L, o2R, n);
-        for (int i = 0; i < n; ++i) pkO = juce::jmax (pkO, std::abs (oL[i]), std::abs (oR[i]), juce::jmax (std::abs (o2L[i]), std::abs (o2R[i])));
+        const bool outA = busOn (*this, 2), outB = busOn (*this, 1);
+        auto route = [&] (const float* sL, const float* sR, float* dL, float* dR, SafetyLimiter& lim)
+        {
+            for (int i = 0; i < n; ++i) { dL[i] = sL[i] * master; dR[i] = sR[i] * master; }
+            lim.process (dL, dR, n);                         // every output never clips (ceiling -0.3 dBFS)
+            for (int i = 0; i < n; ++i) pkO = juce::jmax (pkO, std::abs (dL[i]), std::abs (dR[i]));
+        };
+        if (outB) { auto o = getBusBuffer (buffer, false, 1); route (bL, bR, o.getWritePointer (0), o.getWritePointer (1), safetyB); }
+        if (outA) { auto o = getBusBuffer (buffer, false, 2); route (aL, aR, o.getWritePointer (0), o.getWritePointer (1), safetyA2); }
+        else route (aL, aR, oL, oR, safety);                 // main output = Section A (main stays silent when "Section A" is used)
         xfadeSm = xTarget;
     }
     else
@@ -193,13 +209,10 @@ void TwinboxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             oL[i] = aL[i] * (1.0f - xfadeSm) + bL[i] * xfadeSm;
             oR[i] = aR[i] * (1.0f - xfadeSm) + bR[i] * xfadeSm;
         }
-        mfMix.process (oL, oR, n, sr, fs);
         for (int i = 0; i < n; ++i) { oL[i] *= master; oR[i] *= master; }
         safety.process (oL, oR, n);                          // the output never clips (ceiling -0.3 dBFS)
         for (int i = 0; i < n; ++i) pkO = juce::jmax (pkO, std::abs (oL[i]), std::abs (oR[i]));
-        if (getBusCount (false) > 1)                         // output 2 enabled but MULTI OUT off: silent
-            for (int c = 0; c < getBusBuffer (buffer, false, 1).getNumChannels(); ++c)
-                getBusBuffer (buffer, false, 1).clear (c, 0, n);
+        // extra outputs enabled but MULTI OUT off: silent (the buffer was cleared at the top of the block)
     }
     auto decayMeter = [] (std::atomic<float>& m, float pk) { m.store (juce::jmax (pk, m.load() * 0.92f)); };
     decayMeter (meters[0], pkA);
@@ -234,8 +247,32 @@ void TwinboxProcessor::applyMorph (float m)
     }
 }
 
+void TwinboxProcessor::enforceFilterExclusive()
+{
+    static const char* onKeys[] { "hp_on", "bp_on", "lp_on" };
+    for (int s = 0; s < 2; ++s)
+    {
+        std::array<bool, 3> now {};
+        for (int k = 0; k < 3; ++k) now[(size_t) k] = pSf[(size_t) s][(size_t) (k * 2)]->load() > 0.5f;
+        int newest = -1;
+        for (int k = 0; k < 3; ++k) if (now[(size_t) k] && ! filterOnPrev[(size_t) s][(size_t) k]) newest = k;
+        if (newest < 0 && (int) now[0] + (int) now[1] + (int) now[2] > 1)     // several on with no new one (old session)
+            for (int k = 0; k < 3 && newest < 0; ++k) if (now[(size_t) k]) newest = k;
+        if (newest >= 0)
+            for (int k = 0; k < 3; ++k)
+                if (k != newest && now[(size_t) k])
+                    if (auto* p = apvts.getParameter (sfId (s, onKeys[k])))
+                    {
+                        p->beginChangeGesture(); p->setValueNotifyingHost (0.0f); p->endChangeGesture();
+                        now[(size_t) k] = false;
+                    }
+        filterOnPrev[(size_t) s] = now;
+    }
+}
+
 void TwinboxProcessor::timerCallback()
 {
+    enforceFilterExclusive();
     const float m = pMorph->load();
     if (std::abs (m - lastMorph) > 1.0e-4f)
     {
@@ -312,7 +349,22 @@ void TwinboxProcessor::setStateInformation (const void* data, int sizeInBytes)
     auto root = juce::ValueTree::fromXml (*xml);
     if (! root.hasType ("DUALBOX_STATE")) return;
 
-    if (auto s = root.getChildWithName (apvts.state.getType()); s.isValid()) apvts.replaceState (s);
+    if (auto s = root.getChildWithName (apvts.state.getType()); s.isValid())
+    {
+        // sessions saved before v2.18 have one master filter: copy its settings into both section filters
+        auto s2 = s.createCopy();
+        if (! s2.getChildWithProperty ("id", sfId (0, "hp_on")).isValid())
+            for (auto& ids : legacyMasterFilterIds)
+                if (auto old = s2.getChildWithProperty ("id", ids[0]); old.isValid())
+                    for (int sec = 0; sec < 2; ++sec)
+                    {
+                        juce::ValueTree p ("PARAM");
+                        p.setProperty ("id", sfId (sec, ids[1]), nullptr);
+                        p.setProperty ("value", old.getProperty ("value"), nullptr);
+                        s2.appendChild (p, nullptr);
+                    }
+        apvts.replaceState (s2);
+    }
     micro.loadState (root.getChildWithName ("MICRO_PATTERNS"));
     lime.loadState (root.getChildWithName ("LIME_PATTERNS"));
     library.loadState (root.getChildWithName ("SAMPLE_FOLDERS"));

@@ -8,13 +8,13 @@ MicrovibeProcessor::MicrovibeProcessor()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                           .withInput ("Sidechain", juce::AudioChannelSet::stereo(), false)),
-      apvts (*this, nullptr, "MICROVIBE", createLayout())
+      apvts (*this, &undo, "MICROVIBE", createLayout())
 {
     raw.resize ((size_t) count());
     base.resize ((size_t) count());
     for (int i = 0; i < count(); ++i) raw[(size_t) i] = apvts.getRawParameterValue (def (i).id);
-    const auto& all = PresetLibrary::get().all();
-    if (! all.empty()) loadPreset (0);
+    addListener (this);
+    resetSharedData();      // default: all parameters at their defaults (mix 100 %, every module off) = transparent
 }
 
 bool MicrovibeProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -64,6 +64,7 @@ void MicrovibeProcessor::loadPreset (int index)
     const auto& all = PresetLibrary::get().all();
     if (! juce::isPositiveAndBelow (index, (int) all.size())) return;
     const auto& pr = all[(size_t) index];
+    undo.beginNewTransaction ("Preset");
     const int outIdx = ids().out;
     for (int i = 0; i < count(); ++i)
     {

@@ -43,7 +43,7 @@ namespace prm
     struct Ids
     {
         // global
-        int mix, out, norm, density, bpm, width, pattern, chain, chainEnd;
+        int mix, out, density, bpm, pattern, chain, chainEnd;
         int macro[NMAC];
         // input
         int inLevel, inGate, trigThr, trigSrc;

@@ -15,4 +15,4 @@ Regole comuni: `../CLAUDE.md`. Lavora solo dentro questa cartella.
 ## Stato (max 5 righe, sostituire a ogni sessione)
 - v1.2.0 (2026-11-27): undo/redo; cutoff HP→BP→LP indipendenti (ON + RES, scala log speculare) in moduli e master; chorus (port CHROMA5YNTH), width, mono; loop markers LS/LE; multi-out con OUTPUT MAIN/SEP/BOTH per modulo; slice/grid senza click (crossfade tra voci); tolti TEMPO, RES master, NO TRIPLETS.
 - Manuale: `tools/gen_manual.py <versione> <cartella screenshot del test>` → `docs/Groovulation_Manuale_v<versione>.pdf`.
-- DA FARE: passare a Inter — logo/nome nell'intestazione usa ancora Urbanist Light (`Source/gui/LookAndFeel.*`); poi togliere i file Urbanist da `resources/fonts/`.
+- Il nome nell'intestazione in Urbanist Light è il riferimento per il titolo di tutti i plugin (regola nel `CLAUDE.md` principale): non convertirlo a Inter.

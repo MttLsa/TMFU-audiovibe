@@ -11,6 +11,12 @@ Typeface::Ptr theme::uiTypeface (bool bold)
     return bold ? heavy : regular;
 }
 
+Font theme::nameFont (float h)
+{
+    static const Typeface::Ptr tf = Typeface::createSystemTypefaceFor (BinaryData::UrbanistLight_ttf, BinaryData::UrbanistLight_ttfSize);
+    return Font (FontOptions (tf).withHeight (h));
+}
+
 TwinLookAndFeel::TwinLookAndFeel()
 {
     setColour (ResizableWindow::backgroundColourId, theme::bg);

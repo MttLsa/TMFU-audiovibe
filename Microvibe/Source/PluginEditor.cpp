@@ -35,10 +35,10 @@ juce::Typeface::Ptr ui::typeface (bool bold)
     return bold ? heavy : regular;
 }
 
-// plug-in name in the header only: Urbanist SemiBold, as before the switch to Inter
+// plug-in name in the header only: Urbanist Light (same title font as every TMFU plug-in)
 juce::Font ui::nameFont (float h)
 {
-    static const juce::Typeface::Ptr tf = juce::Typeface::createSystemTypefaceFor (BinaryData::UrbanistSemiBold_ttf, BinaryData::UrbanistSemiBold_ttfSize);
+    static const juce::Typeface::Ptr tf = juce::Typeface::createSystemTypefaceFor (BinaryData::UrbanistLight_ttf, BinaryData::UrbanistLight_ttfSize);
     return juce::Font (juce::FontOptions (tf).withHeight (h));
 }
 
@@ -1027,13 +1027,19 @@ MicrovibeEditor::MicrovibeEditor (MicrovibeProcessor& p)
     presetBox.onChange = [this] { const int id = presetBox.getSelectedId(); if (id > 0 && id - 1 != proc.presetIndex()) proc.loadPreset (id - 1); };
     prev.onClick = [this] { const int n = (int) PresetLibrary::get().all().size(); proc.loadPreset ((proc.presetIndex() - 1 + n) % n); };
     next.onClick = [this] { const int n = (int) PresetLibrary::get().all().size(); proc.loadPreset ((proc.presetIndex() + 1) % n); };
+    content.addAndMakeVisible (undoBtn); content.addAndMakeVisible (redoBtn);
+    undoBtn.setTooltip ("Annulla l'ultima modifica (Cmd+Z)");
+    redoBtn.setTooltip ("Ripristina la modifica annullata (Cmd+Shift+Z)");
+    undoBtn.onClick = [this] { proc.undoEdit(); };
+    redoBtn.onClick = [this] { proc.redoEdit(); };
+    setWantsKeyboardFocus (true);
     for (int k = 0; k < NMAC; ++k)
     {
         headerControls.push_back (makeControl (p, I.macro[k], ui::text, "MACRO " + juce::String (k + 1)));
         macroChips.push_back (std::make_unique<SourceChip> (srcMac1 + k, "M" + juce::String (k + 1)));
         content.addAndMakeVisible (*macroChips.back());
     }
-    for (auto [pid, cap] : { std::pair<int, const char*> { I.density, "DENSITY" }, { I.mix, "DRY/WET" }, { I.width, "WIDTH" }, { I.out, "OUTPUT" }, { I.norm, "NORM" } })
+    for (auto [pid, cap] : { std::pair<int, const char*> { I.density, "DENSITY" }, { I.mix, "DRY/WET" }, { I.out, "OUTPUT" } })
         headerControls.push_back (makeControl (p, pid, ui::glitch, cap));
     for (auto& c : headerControls) content.addAndMakeVisible (*c);
 
@@ -1087,6 +1093,17 @@ MicrovibeEditor::~MicrovibeEditor()
     setLookAndFeel (nullptr);
 }
 
+bool MicrovibeEditor::keyPressed (const juce::KeyPress& k)
+{
+    if (k.getKeyCode() == 'Z' && k.getModifiers().isCommandDown())
+    {
+        if (k.getModifiers().isShiftDown()) proc.redoEdit(); else proc.undoEdit();
+        return true;
+    }
+    if (k.getKeyCode() == 'Y' && k.getModifiers().isCommandDown()) { proc.redoEdit(); return true; }
+    return false;
+}
+
 void MicrovibeEditor::refreshPresetBox()
 {
     presetBox.clear (juce::dontSendNotification);
@@ -1097,6 +1114,7 @@ void MicrovibeEditor::refreshPresetBox()
         if (all[(size_t) i].category != cat) { cat = all[(size_t) i].category; presetBox.addSectionHeading (cat); }
         presetBox.addItem (all[(size_t) i].name, i + 1);
     }
+    presetBox.setTextWhenNothingSelected ("Init");
     presetBox.setSelectedId (proc.presetIndex() + 1, juce::dontSendNotification);
 }
 
@@ -1265,6 +1283,8 @@ void MicrovibeEditor::resized()
     prev.setBounds (290, 14, 26, 26);
     presetBox.setBounds (320, 14, 270, 26);
     next.setBounds (594, 14, 26, 26);
+    undoBtn.setBounds (W - 100, 14, 64, 24);
+    redoBtn.setBounds (W - 100, 44, 64, 24);
     int x = 640;
     for (int k = 0; k < NMAC; ++k)
     {

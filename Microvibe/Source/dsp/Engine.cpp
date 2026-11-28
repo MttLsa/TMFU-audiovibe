@@ -31,13 +31,14 @@ namespace mv
         texture.prepare (sr); shepard.prepare (sr); shepFx.prepare (sr); glitch.prepare (sr);
         tape.prepare (sr); vinyl.prepare (sr); wobble.prepare (sr); delay.prepare (sr); reverb.prepare (sr); filter.prepare (sr);
         reso.prepare (sr); ring.prepare (sr); chorus.prepare (sr); phaser.prepare (sr); comp.prepare (sr); stereo.prepare (sr);
-        limiter.prepare (sr, -0.3f);
+        limiter.prepare (sr, 0.0f);     // safety only: never touches signals below full scale
         stopCoef = 1.0f - std::exp (-1.0f / (0.03f * sr * 0.33f));
         trFast.set (0.3f, 25, sr); trSlow.set (40, 120, sr);
         for (auto& l : lanes) l.reset();
         for (auto& p : perc) p.active = false;
         resetPending = false;
-        normGain = 1; normRms = 0;
+        dryL.prepare ((int) (sr * 0.05f)); dryR.prepare ((int) (sr * 0.05f));
+        dryDelSm = dryDelTarget = 0;
     }
 
     // ------------------------------------------------------------------------------------------- modulation
@@ -380,6 +381,16 @@ namespace mv
             if (isOn) order[nOrder++] = t;
         }
         for (int t = 1; t < NUM_FXTYPES; ++t) fxWasOn[t] = used[t] && on (onIds[t]);
+
+        // base latency of the active delay-line FX (fully wet part), used to align the dry signal
+        float lat = 0.0f;
+        for (int k = 0; k < nOrder; ++k)
+        {
+            if (order[k] == fxWobble && wbp.mix > 0.5f) lat += 0.0085f * sr;
+            else if (order[k] == fxVinyl && vnp.mix > 0.5f) lat += 0.004f * sr + 4.0f;
+            else if (order[k] == fxTape && tpp.flut > 0.001f && tpp.mix > 0.5f) lat += 0.0085f * sr;
+        }
+        dryDelTarget = std::min (lat, sr * 0.045f);
     }
 
     // ------------------------------------------------------------------------------------------- drone chords
@@ -543,23 +554,28 @@ namespace mv
         }
         if (! std::isfinite (xl) || ! std::isfinite (xr)) { xl = xr = 0; resetPending = true; }
 
-        // dry / wet, width, output, norm, limiter
-        mixSm += (eff[(size_t) I.mix] - mixSm) * 0.002f;
-        widthSm += (eff[(size_t) I.width] - widthSm) * 0.002f;
-        outSm += (dbToGain (eff[(size_t) I.out] + eff[(size_t) I.trim]) - outSm) * 0.002f;
-        float ol = l * (1.0f - mixSm) + xl * mixSm, orr = r * (1.0f - mixSm) + xr * mixSm;
-        const float m = 0.5f * (ol + orr), s = 0.5f * (ol - orr) * widthSm;
-        ol = (m + s) * outSm; orr = (m - s) * outSm;
-        if (eff[(size_t) I.norm] > 0.5f)
+        // transport stopped: the processed signal (generators, noise, tails) fades to silence
+        if (! running && stopGain < 1.0e-4f)
         {
-            normRms += (0.5f * (ol * ol + orr * orr) - normRms) * (1.0f / (3.0f * sr));
-            const float rms = std::sqrt (std::max (1.0e-9f, normRms));
-            const float target = clampv (dbToGain (-16.0f) / rms, dbToGain (-12.0f), dbToGain (12.0f));
-            normGain += (target - normGain) * (1.0f / (0.5f * sr));
-            ol *= normGain; orr *= normGain;
-            limiter.thr = dbToGain (-1.0f);
+            xl = xr = 0.0f;
+            if (! stopCleared) { stopCleared = true; resetPending = true; }
         }
-        else limiter.thr = dbToGain (-0.3f);
+        else { xl *= stopGain; xr *= stopGain; if (running) stopCleared = false; }
+
+        // dry / wet: the dry signal is delayed by the base latency of the delay-line FX in the chain
+        // (wobble, vinyl, tape flutter), so that mixing it with the wet does not comb-filter (flanger)
+        dryL.write (l); dryR.write (r);
+        dryDelSm += (dryDelTarget - dryDelSm) * 0.0005f;
+        float dl = l, dr = r;
+        if (dryDelSm > 0.01f)
+        {
+            const double pos = (double) (dryL.w - 1) - (double) dryDelSm;
+            if (dryDelSm < 2.0f) { dl = dryL.linear (pos); dr = dryR.linear (pos); }
+            else { dl = dryL.read (pos); dr = dryR.read (pos); }
+        }
+        mixSm += (eff[(size_t) I.mix] - mixSm) * 0.002f;
+        outSm += (dbToGain (eff[(size_t) I.out] + eff[(size_t) I.trim]) - outSm) * 0.002f;
+        float ol = (dl * (1.0f - mixSm) + xl * mixSm) * outSm, orr = (dr * (1.0f - mixSm) + xr * mixSm) * outSm;
         limited |= limiter.process (ol, orr);
         pkL = std::max (pkL, std::abs (ol)); pkR = std::max (pkR, std::abs (orr));
         l = ol; r = orr;

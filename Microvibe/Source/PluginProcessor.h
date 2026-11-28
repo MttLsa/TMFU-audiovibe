@@ -5,11 +5,11 @@
 #include "Presets.h"
 #include "dsp/Engine.h"
 
-class MicrovibeProcessor : public juce::AudioProcessor
+class MicrovibeProcessor : public juce::AudioProcessor, private juce::AudioProcessorListener
 {
 public:
     MicrovibeProcessor();
-    ~MicrovibeProcessor() override = default;
+    ~MicrovibeProcessor() override { removeListener (this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -54,11 +54,23 @@ public:
     tuning::Scale guiScale() const;                       // scale shown by the editor (message thread)
     void toggleDroneDegree (int snapshot, int degree);
 
+    // undo / redo of parameter edits (one transaction per gesture / preset load)
+    juce::UndoManager undo;
+    void undoEdit() { undo.undo(); }
+    void redoEdit() { undo.redo(); }
+
     juce::AudioProcessorValueTreeState apvts;
     mv::Engine engine;
     bool isStandalone() const { return wrapperType == wrapperType_Standalone; }
 
 private:
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const juce::AudioProcessorListener::ChangeDetails&) override {}
+    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override
+    {
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr
+            && juce::MessageManager::getInstance()->isThisTheMessageThread()) undo.beginNewTransaction();
+    }
     void resetSharedData();
     juce::ValueTree sharedToTree() const;
     void sharedFromTree (const juce::ValueTree&);
