@@ -16,4 +16,4 @@ Regole comuni: `../CLAUDE.md`. Lavora solo dentro questa cartella.
 ## Stato (max 5 righe, sostituire a ogni sessione)
 - v1.2.0 (2026-11-28): Undo/Redo; default trasparente (mix 100 %, tutto spento, Glitch off, preset "Init"); dry ritardato
   quanto la latenza di Wobble/Vinyl/Tape (niente flanger); silenzio totale a DAW ferma; tolti WIDTH e NORM; titolo in Urbanist Light.
-- Test: `MicrovibeTest <dir> units` e `check` tutti OK su Linux. PDF del manuale da rigenerare (testo già aggiornato, ora in Inter).
+- Test: `MicrovibeTest <dir> units` e `check` tutti OK su Linux. Manuale `docs/Microvibe_Manuale_v1.2.0.pdf` (Inter) e screenshot rigenerati (2026-11-29).

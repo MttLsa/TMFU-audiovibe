@@ -13,7 +13,7 @@ DUALBOX è uno strumento VST3/AU (JUCE 8, C++17) che unisce due drum machine in 
 | **SECTION FILTER** (in ogni sezione) | Filtro della sezione **HP / BP / LP** (uno alla volta) + **Resonance** e curva |
 | **GLOBAL CONTROL** (a destra, comprimibile) | Crossfader A↔B, Master, Tempo / Run, **MULTI OUT** |
 
-📖 **Manuale d'uso completo (PDF):** [docs/DUALBOX_Manuale_v2.17.0.pdf](docs/DUALBOX_Manuale_v2.17.0.pdf)
+📖 **Manuale d'uso completo (PDF):** [docs/DUALBOX_Manuale_v2.18.0.pdf](docs/DUALBOX_Manuale_v2.18.0.pdf)
 
 ![Interfaccia principale](docs/gui_main.png)
 
