@@ -17,4 +17,4 @@ Regole comuni: `../CLAUDE.md`. Lavora solo dentro questa cartella.
 - v2.18.0 (2026-11-28): Undo/Redo; filtro master spostato in un SECTION FILTER per sezione (`gui/SectionFilter.*`, parametri
   `a_mf_*`/`b_mf_*` in fondo al layout, HP/BP/LP uno alla volta, sessioni vecchie migrate); MULTI OUT con 3 bus (Main, Section B,
   Section A); titolo DUALBOX in Urbanist Light.
-- Test `DualboxTest` tutti OK su Linux. PDF del manuale e `docs/gui_main.png` da rigenerare (testo già aggiornato).
+- Test `DualboxTest` tutti OK su Linux. Manuale `docs/DUALBOX_Manuale_v2.18.0.pdf` e screenshot in `docs/` rigenerati (2026-11-29).
