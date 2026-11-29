@@ -4,7 +4,7 @@ Plugin VST3 / AU / Standalone (JUCE 8, C++17) di **TMFU audiovibe**. È un *musi
 riceve MIDI e ha generatori interni (texture, percussioni organiche, Shepard tone), quindi suona anche da solo.
 
 📐 Progetto originale e stato dell'implementazione: [docs/PROGETTO.md](docs/PROGETTO.md)
-📖 Manuale d'uso (PDF): [docs/Microvibe_Manuale_v1.1.0.pdf](docs/Microvibe_Manuale_v1.1.0.pdf)
+📖 Manuale d'uso (PDF): [docs/Microvibe_Manuale_v1.2.0.pdf](docs/Microvibe_Manuale_v1.2.0.pdf)
 
 ![Interfaccia](docs/gui_main.png)
 
@@ -93,7 +93,7 @@ cmake --build build --config Release --parallel
 ```
 
 Su macOS si ottengono AU + VST3 + Standalone universali (Intel + Apple Silicon). L'installer `.pkg` si crea con
-`./packaging/macos/make_pkg.sh 1.1.0` (lo fa la CI, `.github/workflows/microvibe.yml`, insieme a `auval -v aumf Mcvb Tmfu`).
+`./packaging/macos/make_pkg.sh 1.2.0` (lo fa la CI, `.github/workflows/microvibe.yml`, insieme a `auval -v aumf Mcvb Tmfu`).
 
 Test offline (render di tutti i preset, controlli di NaN / silenzio / clipping / CPU, test di unità, snapshot della GUI):
 
